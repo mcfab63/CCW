@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte Commun - Gestionnaire</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #00ff41;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 255, 65, 0.03) 2px,
+                    rgba(0, 255, 65, 0.03) 4px
+                );
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            text-shadow: 0 0 20px rgba(0, 255, 65, 0.5),
+                         0 0 40px rgba(0, 255, 65, 0.3);
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .header .subtitle {
+            color: #00cc33;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .sync-indicator {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 5px 12px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid #00ff4166;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .sync-indicator.connected {
+            border-color: #00ff41;
+            background: rgba(0, 255, 65, 0.2);
+        }
+
+        .sync-indicator.error {
+            border-color: #ff4136;
+            background: rgba(255, 65, 54, 0.2);
+            color: #ff4136;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+            animation: fadeIn 1s ease-out 0.3s both;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .card {
+            background: rgba(0, 20, 40, 0.9);
+            border: 2px solid #00ff41;
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.2),
+                        inset 0 0 20px rgba(0, 255, 65, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 40px rgba(0, 255, 65, 0.3),
+                        inset 0 0 30px rgba(0, 255, 65, 0.08);
+        }
+
+        .card h2 {
+            color: #00ff41;
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 2px solid #00ff4144;
+            padding-bottom: 10px;
+        }
+
+        .balance-display {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(135deg, rgba(0, 255, 65, 0.1) 0%, rgba(0, 204, 51, 0.1) 100%);
+        }
+
+        .balance-display h2 {
+            border: none;
+            margin-bottom: 25px;
+        }
+
+        .balance-amount {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #00ff41;
+            text-shadow: 0 0 30px rgba(0, 255, 65, 0.6);
+            margin-bottom: 20px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .member-balances {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .member-balance {
+            text-align: center;
+        }
+
+        .member-balance .name {
+            color: #00cc33;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .member-balance .amount {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .member-balance .amount.positive {
+            color: #00ff41;
+        }
+
+        .member-balance .amount.negative {
+            color: #ff4136;
+        }
+
+        .member-balance .amount.neutral {
+            color: #ffdc00;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #00cc33;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #00ff4166;
+            border-radius: 4px;
+            color: #00ff41;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00ff41;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.3);
+        }
+
+        input::placeholder {
+            color: #00ff4166;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #00ff41 0%, #00cc33 100%);
+            border: none;
+            border-radius: 4px;
+            color: #000;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 65, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 255, 65, 0.5);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .transactions-list {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .transactions-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .transactions-list::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+        }
+
+        .transactions-list::-webkit-scrollbar-thumb {
+            background: #00ff4166;
+            border-radius: 4px;
+        }
+
+        .transactions-list::-webkit-scrollbar-thumb:hover {
+            background: #00ff41;
+        }
+
+        .transaction-item {
+            background: rgba(0, 0, 0, 0.3);
+            border-left: 3px solid #00ff41;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .transaction-item:hover {
+            background: rgba(0, 255, 65, 0.1);
+            transform: translateX(5px);
+        }
+
+        .transaction-item.apport {
+            border-left-color: #00ff41;
+        }
+
+        .transaction-item.depense-commune {
+            border-left-color: #ffdc00;
+        }
+
+        .transaction-item.depense-perso {
+            border-left-color: #ff4136;
+        }
+
+        .transaction-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .transaction-type {
+            font-size: 0.8rem;
+            color: #00cc33;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .transaction-amount {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .transaction-details {
+            color: #00ff4199;
+            font-size: 0.85rem;
+        }
+
+        .transaction-date {
+            color: #00ff4166;
+            font-size: 0.75rem;
+            margin-top: 5px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #00ff4166;
+            font-style: italic;
+        }
+
+        .config-section {
+            background: rgba(0, 20, 40, 0.95);
+            border: 2px solid #ffdc00;
+            border-radius: 8px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 30px rgba(255, 220, 0, 0.2);
+        }
+
+        .config-section h2 {
+            color: #ffdc00;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .config-section p {
+            color: #00cc33;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+
+        .config-section code {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 2px 8px;
+            border-radius: 3px;
+            color: #00ff41;
+            font-size: 0.85rem;
+        }
+
+        .config-section ol {
+            margin-left: 20px;
+            color: #00cc33;
+            line-height: 1.8;
+        }
+
+        .config-section ol li {
+            margin-bottom: 10px;
+        }
+
+        .config-section a {
+            color: #00ff41;
+            text-decoration: none;
+            border-bottom: 1px solid #00ff4166;
+            transition: all 0.3s ease;
+        }
+
+        .config-section a:hover {
+            border-bottom-color: #00ff41;
+            text-shadow: 0 0 10px rgba(0, 255, 65, 0.5);
+        }
+
+        .easter-egg-trigger {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 2px solid #00ff4133;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .easter-egg-trigger:hover {
+            background: rgba(0, 255, 65, 0.2);
+            border-color: #00ff41;
+            transform: rotate(180deg) scale(1.1);
+        }
+
+        .easter-egg-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .easter-egg-content {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border: 3px solid #00ff41;
+            border-radius: 12px;
+            padding: 40px;
+            max-width: 600px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0, 255, 65, 0.5);
+            animation: scaleIn 0.5s ease-out;
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .easter-egg-content h3 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #00ff41;
+            text-shadow: 0 0 20px rgba(0, 255, 65, 0.5);
+        }
+
+        .easter-egg-content p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            color: #00cc33;
+        }
+
+        .easter-egg-ascii {
+            font-family: 'Courier Prime', monospace;
+            font-size: 0.7rem;
+            color: #00ff41;
+            white-space: pre;
+            margin: 20px 0;
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        .close-button {
+            margin-top: 20px;
+            width: auto;
+            padding: 12px 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .balance-amount {
+                font-size: 2.5rem;
+            }
+
+            .member-balances {
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // CONFIGURATION FIREBASE
+        // ⚠️ REMPLACEZ CES VALEURS PAR VOTRE PROPRE CONFIGURATION FIREBASE
+        // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDQisLIifxl9jRkpbg6Vfrl4VSYhpmfY8A",
+  authDomain: "compte-commun-cb4d4.firebaseapp.com",
+  databaseURL: "https://compte-commun-cb4d4-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "compte-commun-cb4d4",
+  storageBucket: "compte-commun-cb4d4.firebasestorage.app",
+  messagingSenderId: "917920047406",
+  appId: "1:917920047406:web:8de9e081a83329319e9abf"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+        // Vérifier si Firebase est configuré
+        const isFirebaseConfigured = firebaseConfig.apiKey !== "VOTRE_API_KEY";
+
+        function App() {
+            const [members, setMembers] = useState(['Alice', 'Bob']);
+            const [transactions, setTransactions] = useState([]);
+            const [showEasterEgg, setShowEasterEgg] = useState(false);
+            const [clickCount, setClickCount] = useState(0);
+            const [isConnected, setIsConnected] = useState(false);
+            const [showConfig, setShowConfig] = useState(!isFirebaseConfigured);
+
+            // Form states
+            const [apportMember, setApportMember] = useState('Alice');
+            const [apportAmount, setApportAmount] = useState('');
+            const [depenseAmount, setDepenseAmount] = useState('');
+            const [depenseDescription, setDepenseDescription] = useState('');
+            const [depenseMember, setDepenseMember] = useState('Alice');
+            const [depensePersoAmount, setDepensePersoAmount] = useState('');
+            const [depensePersoDescription, setDepensePersoDescription] = useState('');
+
+            // Initialize Firebase
+            useEffect(() => {
+                if (!isFirebaseConfigured) {
+                    console.log("Firebase non configuré - mode configuration");
+                    return;
+                }
+
+                try {
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(firebaseConfig);
+                    }
+
+                    const database = firebase.database();
+                    
+                    // Reference to members
+                    const membersRef = database.ref('members');
+                    membersRef.on('value', (snapshot) => {
+                        const data = snapshot.val();
+                        if (data) {
+                            setMembers(data);
+                        }
+                    });
+
+                    // Reference to transactions
+                    const transactionsRef = database.ref('transactions');
+                    transactionsRef.on('value', (snapshot) => {
+                        const data = snapshot.val();
+                        if (data) {
+                            const transactionsArray = Object.keys(data).map(key => ({
+                                ...data[key],
+                                id: key
+                            }));
+                            // Sort by date descending
+                            transactionsArray.sort((a, b) => new Date(b.date) - new Date(a.date));
+                            setTransactions(transactionsArray);
+                        } else {
+                            setTransactions([]);
+                        }
+                    });
+
+                    // Connection status
+                    const connectedRef = database.ref('.info/connected');
+                    connectedRef.on('value', (snapshot) => {
+                        setIsConnected(snapshot.val() === true);
+                    });
+
+                    // Initialize members if not exist
+                    membersRef.once('value', (snapshot) => {
+                        if (!snapshot.exists()) {
+                            membersRef.set(['Alice', 'Bob']);
+                        }
+                    });
+
+                } catch (error) {
+                    console.error("Erreur Firebase:", error);
+                    setIsConnected(false);
+                }
+
+                return () => {
+                    if (isFirebaseConfigured) {
+                        const database = firebase.database();
+                        database.ref('members').off();
+                        database.ref('transactions').off();
+                        database.ref('.info/connected').off();
+                    }
+                };
+            }, []);
+
+            // Calculate balances
+            const calculateBalances = () => {
+                const balances = {};
+                members.forEach(member => {
+                    balances[member] = 0;
+                });
+
+                let commonAccountBalance = 0;
+
+                transactions.forEach(transaction => {
+                    if (transaction.type === 'apport') {
+                        balances[transaction.member] -= transaction.amount;
+                        commonAccountBalance += transaction.amount;
+                    } else if (transaction.type === 'depense-commune') {
+                        commonAccountBalance -= transaction.amount;
+                    } else if (transaction.type === 'depense-perso') {
+                        balances[transaction.member] -= transaction.amount;
+                        commonAccountBalance += transaction.amount;
+                    }
+                });
+
+                return { balances, commonAccountBalance };
+            };
+
+            const { balances, commonAccountBalance } = calculateBalances();
+
+            const handleApport = (e) => {
+                e.preventDefault();
+                if (!isFirebaseConfigured || !isConnected) return;
+                
+                if (apportAmount && parseFloat(apportAmount) > 0) {
+                    const database = firebase.database();
+                    const newTransaction = {
+                        type: 'apport',
+                        member: apportMember,
+                        amount: parseFloat(apportAmount),
+                        description: `Apport au compte commun`,
+                        date: new Date().toISOString()
+                    };
+                    
+                    database.ref('transactions').push(newTransaction);
+                    setApportAmount('');
+                }
+            };
+
+            const handleDepenseCommune = (e) => {
+                e.preventDefault();
+                if (!isFirebaseConfigured || !isConnected) return;
+                
+                if (depenseAmount && parseFloat(depenseAmount) > 0 && depenseDescription) {
+                    const database = firebase.database();
+                    const newTransaction = {
+                        type: 'depense-commune',
+                        amount: parseFloat(depenseAmount),
+                        description: depenseDescription,
+                        date: new Date().toISOString()
+                    };
+                    
+                    database.ref('transactions').push(newTransaction);
+                    setDepenseAmount('');
+                    setDepenseDescription('');
+                }
+            };
+
+            const handleDepensePerso = (e) => {
+                e.preventDefault();
+                if (!isFirebaseConfigured || !isConnected) return;
+                
+                if (depensePersoAmount && parseFloat(depensePersoAmount) > 0 && depensePersoDescription) {
+                    const database = firebase.database();
+                    const newTransaction = {
+                        type: 'depense-perso',
+                        member: depenseMember,
+                        amount: parseFloat(depensePersoAmount),
+                        description: depensePersoDescription,
+                        date: new Date().toISOString()
+                    };
+                    
+                    database.ref('transactions').push(newTransaction);
+                    setDepensePersoAmount('');
+                    setDepensePersoDescription('');
+                }
+            };
+
+            const handleEasterEggClick = () => {
+                setClickCount(prev => prev + 1);
+                if (clickCount >= 2) {
+                    setShowEasterEgg(true);
+                    setClickCount(0);
+                }
+            };
+
+            const formatDate = (dateString) => {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('fr-FR', { 
+                    day: '2-digit', 
+                    month: '2-digit', 
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            const formatAmount = (amount) => {
+                return new Intl.NumberFormat('fr-FR', {
+                    style: 'currency',
+                    currency: 'EUR'
+                }).format(amount);
+            };
+
+            if (showConfig) {
+                return (
+                    <div className="app-container">
+                        <header className="header">
+                            <h1>💰 COMPTE COMMUN</h1>
+                            <p className="subtitle">Configuration requise</p>
+                        </header>
+
+                        <div className="config-section">
+                            <h2>🔧 Configuration Firebase nécessaire</h2>
+                            <p>
+                                Pour utiliser cette application avec synchronisation en temps réel, 
+                                vous devez configurer Firebase. Suivez ces étapes :
+                            </p>
+                            
+                            <ol>
+                                <li>
+                                    Allez sur <a href="https://console.firebase.google.com/" target="_blank">Firebase Console</a>
+                                </li>
+                                <li>
+                                    Créez un nouveau projet (gratuit)
+                                </li>
+                                <li>
+                                    Dans le menu, allez dans <strong>Realtime Database</strong> et créez une base de données
+                                </li>
+                                <li>
+                                    Choisissez <strong>mode test</strong> pour commencer (vous pourrez sécuriser après)
+                                </li>
+                                <li>
+                                    Dans les paramètres du projet (⚙️), allez dans <strong>Vos applications</strong>
+                                </li>
+                                <li>
+                                    Créez une application Web (&lt;/&gt;)
+                                </li>
+                                <li>
+                                    Copiez la configuration Firebase fournie
+                                </li>
+                                <li>
+                                    Ouvrez ce fichier HTML dans un éditeur de texte
+                                </li>
+                                <li>
+                                    Remplacez les valeurs dans <code>firebaseConfig</code> (ligne ~500) par vos vraies valeurs
+                                </li>
+                                <li>
+                                    Enregistrez et rechargez la page
+                                </li>
+                            </ol>
+
+                            <p style={{marginTop: '20px', fontSize: '0.85rem', fontStyle: 'italic'}}>
+                                💡 Une fois configuré, l'application se synchronisera automatiquement entre tous les appareils !
+                            </p>
+
+                            <button onClick={() => setShowConfig(false)} style={{marginTop: '20px'}}>
+                                Fermer (Configuration locale uniquement)
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="app-container">
+                    <header className="header">
+                        <h1>💰 COMPTE COMMUN</h1>
+                        <p className="subtitle">
+                            Gestionnaire de finances partagées v2.0
+                            <span className={`sync-indicator ${isConnected ? 'connected' : 'error'}`}>
+                                {isConnected ? '🔄 Synchronisé' : '⚠️ Hors ligne'}
+                            </span>
+                        </p>
+                    </header>
+
+                    <div className="main-grid">
+                        <div className="card balance-display">
+                            <h2>Solde du Compte Commun</h2>
+                            <div className="balance-amount">{formatAmount(commonAccountBalance)}</div>
+                            <div className="member-balances">
+                                {members.map(member => (
+                                    <div key={member} className="member-balance">
+                                        <div className="name">{member}</div>
+                                        <div className={`amount ${
+                                            balances[member] > 0 ? 'positive' : 
+                                            balances[member] < 0 ? 'negative' : 
+                                            'neutral'
+                                        }`}>
+                                            {formatAmount(Math.abs(balances[member]))}
+                                            {balances[member] > 0 && ' 📈'}
+                                            {balances[member] < 0 && ' 📉'}
+                                            {balances[member] === 0 && ' ⚖️'}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="card">
+                            <h2>Apport au Compte Commun</h2>
+                            <form onSubmit={handleApport}>
+                                <div className="form-group">
+                                    <label>Membre</label>
+                                    <select value={apportMember} onChange={(e) => setApportMember(e.target.value)}>
+                                        {members.map(member => (
+                                            <option key={member} value={member}>{member}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label>Montant (€)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        value={apportAmount}
+                                        onChange={(e) => setApportAmount(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <button type="submit" disabled={!isConnected}>
+                                    {isConnected ? 'Ajouter Apport' : 'Connexion...'}
+                                </button>
+                            </form>
+                        </div>
+
+                        <div className="card">
+                            <h2>Dépense du Compte Commun</h2>
+                            <form onSubmit={handleDepenseCommune}>
+                                <div className="form-group">
+                                    <label>Description</label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ex: Courses, loyer..."
+                                        value={depenseDescription}
+                                        onChange={(e) => setDepenseDescription(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Montant (€)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        value={depenseAmount}
+                                        onChange={(e) => setDepenseAmount(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <button type="submit" disabled={!isConnected}>
+                                    {isConnected ? 'Enregistrer Dépense' : 'Connexion...'}
+                                </button>
+                            </form>
+                        </div>
+
+                        <div className="card">
+                            <h2>Dépense Perso (= Apport)</h2>
+                            <form onSubmit={handleDepensePerso}>
+                                <div className="form-group">
+                                    <label>Membre</label>
+                                    <select value={depenseMember} onChange={(e) => setDepenseMember(e.target.value)}>
+                                        {members.map(member => (
+                                            <option key={member} value={member}>{member}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label>Description</label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ex: Resto pour nous deux..."
+                                        value={depensePersoDescription}
+                                        onChange={(e) => setDepensePersoDescription(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Montant (€)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        value={depensePersoAmount}
+                                        onChange={(e) => setDepensePersoAmount(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <button type="submit" disabled={!isConnected}>
+                                    {isConnected ? 'Enregistrer Dépense Perso' : 'Connexion...'}
+                                </button>
+                            </form>
+                        </div>
+
+                        <div className="card" style={{gridColumn: '1 / -1'}}>
+                            <h2>Historique des Transactions</h2>
+                            <div className="transactions-list">
+                                {transactions.length === 0 ? (
+                                    <div className="empty-state">
+                                        Aucune transaction pour le moment...
+                                    </div>
+                                ) : (
+                                    transactions.map(transaction => (
+                                        <div key={transaction.id} className={`transaction-item ${transaction.type}`}>
+                                            <div className="transaction-header">
+                                                <span className="transaction-type">
+                                                    {transaction.type === 'apport' && '💵 Apport'}
+                                                    {transaction.type === 'depense-commune' && '🛒 Dépense Commune'}
+                                                    {transaction.type === 'depense-perso' && '🎯 Dépense Perso'}
+                                                </span>
+                                                <span className="transaction-amount">
+                                                    {formatAmount(transaction.amount)}
+                                                </span>
+                                            </div>
+                                            <div className="transaction-details">
+                                                {transaction.member && `${transaction.member} - `}
+                                                {transaction.description}
+                                            </div>
+                                            <div className="transaction-date">
+                                                {formatDate(transaction.date)}
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="easter-egg-trigger" onClick={handleEasterEggClick} title="Cliquez 3 fois...">
+                        🥚
+                    </div>
+
+                    {showEasterEgg && (
+                        <div className="easter-egg-modal" onClick={() => setShowEasterEgg(false)}>
+                            <div className="easter-egg-content" onClick={(e) => e.stopPropagation()}>
+                                <h3>🎉 Œuf de Pâques Découvert ! 🎉</h3>
+                                <p>
+                                    Félicitations ! Vous avez découvert le secret de l'équilibre financier parfait...
+                                </p>
+                                <div className="easter-egg-ascii">
+{`    _______________
+   /               \\
+  /  $$$$$$$$$$$$$  \\
+ |   BALANCE PARFAITE   |
+ |   ===============   |
+ |    💰 = 💰 = 💰    |
+  \\    HARMONIE !     /
+   \\_______________/
+        |     |
+        |     |
+      💚     💚`}
+                                </div>
+                                <p style={{fontSize: '0.9rem', fontStyle: 'italic'}}>
+                                    "L'argent ne fait pas le bonheur, mais un compte commun bien géré aide beaucoup !"
+                                </p>
+                                <p style={{fontSize: '0.85rem', marginTop: '15px'}}>
+                                    🔄 Synchronisé en temps réel entre vos deux téléphones !
+                                </p>
+                                <button className="close-button" onClick={() => setShowEasterEgg(false)}>
+                                    Fermer
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
